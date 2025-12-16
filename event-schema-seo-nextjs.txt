@@ -1,0 +1,143 @@
+This is Schema.org Event structured data written in JSON-LD format.
+Purpose:
+Help Google understand your event
+Improve SEO
+Enable rich snippets like:
+Event date & time
+Online / Offline badge
+Price
+Availability
+Venue or virtual link
+Google officially recommends JSON-LD for structured data.
+
+const isEventDetailsPage = currentUrl.includes('/events-v2/details/');
+
+Runs only on event details pages
+
+Step-by-step:
+
+Check page URL
+
+Extract eventId from URL
+
+Fetch event data from backend
+
+Fetch organiser data
+
+Build Event schema object
+
+Inject JSON-LD script into page
+
+  const isEventDetailsPage = currentUrl.includes('/events-v2/details/');
+  let eventDetailsSchema: any = null;
+  if (isEventDetailsPage) {
+    try {
+      const eventId = currentUrl.match(
+        /events-v2\/details\/([a-z0-9-]+)/i,
+      )?.[1];
+
+      if (eventId) {
+        const res = await httpPublic.get(`/events-manager/${eventId}`);
+        const event = res?.data?.data?.event;
+        const data = await getOrganiserData(event?.event_id);
+        const organisers = data?.data?.event_map?.roles || [];
+
+        const organiserName =
+          organisers.length > 0
+            ? `${organisers[0].first_name} ${organisers[0].last_name}`.trim()
+            : 'Impacteers Team';
+        if (event) {
+          const rounds = event.rounds || [];
+
+          eventDetailsSchema = {
+            '@context': 'https://schema.org',
+            '@type': 'Event',
+
+            name: event.name,
+            description: event.description?.replace(/<[^>]*>?/gm, '') || '',
+
+            image: event.image_url,
+
+            startDate: event.start_date,
+            endDate: event.end_date,
+
+            eventAttendanceMode:
+              event.format === 'Online'
+                ? 'https://schema.org/OnlineEventAttendanceMode'
+                : 'https://schema.org/OfflineEventAttendanceMode',
+
+            eventStatus: event.is_cancelled
+              ? 'https://schema.org/EventCancelled'
+              : 'https://schema.org/EventScheduled',
+
+            location:
+              event.format === 'Online'
+                ? {
+                    '@type': 'VirtualLocation',
+                    url: `https://www.impacteers.com/events-v2/details/${eventId}`,
+                  }
+                : {
+                    '@type': 'Place',
+                    name: event.location_details || 'Venue',
+                    address: {
+                      '@type': 'PostalAddress',
+                      addressCountry: 'India',
+                    },
+                  },
+            organizer: {
+              '@type': 'Person',
+              name: organiserName,
+            },
+
+            performer: {
+              '@type': 'Person',
+              name: organiserName,
+            },
+
+            offers: {
+              '@type': 'Offer',
+              url: `https://www.impacteers.com/events-v2/details/${eventId}`,
+              price: event.final_price || 0,
+              priceCurrency: 'INR',
+              availability:
+                event.total_seats > event.booked_seats
+                  ? 'https://schema.org/InStock'
+                  : 'https://schema.org/SoldOut',
+
+              validFrom: event.registration_start_date,
+
+              inventoryLevel: {
+                '@type': 'QuantitativeValue',
+                value: event.total_seats || 0,
+              },
+            },
+
+            typicalAgeRange: '18+',
+
+            subEvent: rounds.map((round: any) => ({
+              '@type': 'Event',
+              name: round.round_name,
+              startDate: round.round_start_date,
+              endDate: round.round_end_date,
+              eventAttendanceMode:
+                round.round_type === 'Meet'
+                  ? 'https://schema.org/OnlineEventAttendanceMode'
+                  : 'https://schema.org/MixedEventAttendanceMode',
+              description: round.round_description?.replace(/<[^>]*>?/gm, ''),
+            })),
+          };
+        }
+      }
+    } catch (err) {
+      console.error('Event schema fetch failed:', err);
+    }
+  }
+  {eventDetailsSchema && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(eventDetailsSchema),
+            }}
+          />
+        )}
+what is this and how to work and explain
