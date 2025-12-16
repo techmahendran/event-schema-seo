@@ -1,3 +1,5 @@
+This code is adding SEO structured data (JSON-LD) for your Event Details page so that Google and other search engines clearly understand your event and can show rich results (event cards, dates, prices, online/offline info,
+
 This is Schema.org Event structured data written in JSON-LD format.
 Purpose:
 Help Google understand your event
